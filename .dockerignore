@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.production.example
+!.env.example
+*.log
+coverage
+test-results
+playwright-report
+*.sql.gz
+*.dump

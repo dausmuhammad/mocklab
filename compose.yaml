@@ -1,0 +1,20 @@
+services:
+  postgres:
+    profiles: ["standalone"]
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mocklab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env}
+      POSTGRES_DB: mocklab
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - mocklab_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mocklab -d mocklab"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  mocklab_data:

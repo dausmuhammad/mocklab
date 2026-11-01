@@ -1,0 +1,9 @@
+services:
+  app:
+    networks: [default, database]
+  migrate:
+    networks: [default, database]
+networks:
+  database:
+    external: true
+    name: ${DATABASE_NETWORK:?Isi nama Docker network PostgreSQL yang sudah ada}
