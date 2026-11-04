@@ -2,6 +2,12 @@
 
 ## Branch ldap — 4 November 2026
 
+### Loader proses
+
+- Indikator proses bersama ditambahkan pada login/logout, perpindahan halaman, pemuatan data/panduan, dan perubahan proyek/endpoint/scenario/API key. Playground menampilkan indikator saat menunggu response.
+- Tombol/form terkait dinonaktifkan selama proses; guard mencegah submit ganda. Loader dibersihkan saat berhasil maupun gagal, termasuk beberapa proses yang berjalan bersamaan.
+- Browser Chromium dengan respons diperlambat memverifikasi loader login, navigasi, simpan gagal lalu berhasil (input tetap ada), Playground, dan logout pada mobile dengan dark mode. Tidak ada error JavaScript browser; proyek QA dibersihkan.
+
 - Lint, 23 tes unit (termasuk bind/search LDAP v3 melalui TCP loopback), dan build produksi lulus.
 - Tiga migration diterapkan pada database pengembangan cloud, termasuk identitas LDAP; tanpa reset database.
 - Suite integrasi lama lulus 18 hasil tes dalam mode lokal. Pemeriksaan provisioning PostgreSQL membuktikan ID LDAP stabil, passwordHash null, serta konflik email ditolak.

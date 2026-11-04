@@ -1,17 +1,22 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useProcess, useProcessRouter } from "./ProcessFeedback";
 import { Alert, Button, Card, Form, Input, Modal, Typography } from "antd";
 import { ApiOutlined, ArrowRightOutlined, BookOutlined } from "@ant-design/icons";
 import styles from "./Studio.module.css";
 export default function Login({ provider = "ldap" }) {
   const isLdap = provider === "ldap";
-  const router = useRouter();
+  const router = useProcessRouter();
+  const { begin } = useProcess();
+  const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [intro, setIntro] = useState(false);
   async function login(values) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const finish = begin("Memverifikasi akun…");
     setBusy(true);
     setError("");
     try {
@@ -24,12 +29,13 @@ export default function Login({ provider = "ldap" }) {
           "Login gagal. Periksa akun dan password, atau hubungi administrator.",
         );
       else {
-        router.push("/");
-        router.refresh();
+        router.replace("/");
       }
     } catch {
       setError("Server tidak dapat dihubungi. Coba kembali.");
     } finally {
+      finish();
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -78,7 +84,7 @@ export default function Login({ provider = "ldap" }) {
               style={{ marginBottom: 20 }}
             />
           )}
-          <Form layout="vertical" onFinish={login} requiredMark={false}>
+          <Form layout="vertical" onFinish={login} requiredMark={false} disabled={busy}>
             <Form.Item
               name={isLdap ? "username" : "email"}
               label={isLdap ? "NIK / Username" : "Email"}

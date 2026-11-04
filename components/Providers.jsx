@@ -7,6 +7,7 @@ import {
 } from "react";
 import { App, ConfigProvider, theme } from "antd";
 import idID from "antd/locale/id_ID";
+import { ProcessProvider } from "./ProcessFeedback";
 const ThemeContext = createContext(null);
 export const useThemeMode = () => useContext(ThemeContext);
 let preferredTheme = "light";
@@ -68,7 +69,7 @@ export default function Providers({ children }) {
           },
         }}
       >
-        <App>{children}</App>
+        <App><ProcessProvider>{children}</ProcessProvider></App>
       </ConfigProvider>
     </ThemeContext.Provider>
   );

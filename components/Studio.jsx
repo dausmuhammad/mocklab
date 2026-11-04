@@ -1,11 +1,11 @@
 "use client";
 import { playgroundHeaders } from "@/lib/playground";
-import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { LoadingState, ProcessLink as Link, useProcess, useProcessRouter as useRouter } from "./ProcessFeedback";
 import ResponsiveTable from "./ResponsiveTable";
 import MobileCard from "./MobileCard";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   Alert,
@@ -22,7 +22,7 @@ import {
   InputNumber,
   Popconfirm,
   Select,
-  Skeleton,
+  Spin,
   Space,
   Switch,
   Tabs,
@@ -63,7 +63,7 @@ import s from "./Studio.module.css";
 import JsonCode from "./JsonCode";
 import RequestValidationFields from "./RequestValidationFields";
 import { emptyRequestValidation } from "@/lib/request-validation";
-const UserGuide = dynamic(() => import("./UserGuide"), { loading: () => <Skeleton active /> });
+const UserGuide = dynamic(() => import("./UserGuide"), { loading: () => <LoadingState label="Memuat panduan…" /> });
 
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const statusOptions = [
@@ -203,9 +203,14 @@ function useCopy() {
 }
 function useMutation() {
   const { message } = App.useApp();
+  const { begin } = useProcess();
+  const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function run(fn, form) {
+    if (inFlight.current) return false;
+    inFlight.current = true;
+    const finish = begin("Memproses perubahan…");
     setBusy(true);
     setError("");
     try {
@@ -226,6 +231,8 @@ function useMutation() {
       message.error(e.message);
       return false;
     } finally {
+      finish();
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -242,6 +249,26 @@ export default function Studio({ view, user, guide }) {
   const searchParams = useSearchParams();
   const { dark, setDark } = useThemeMode();
   const router = useRouter();
+  const { begin } = useProcess();
+  const logoutPending = useRef(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const { message } = App.useApp();
+  async function logout() {
+    if (logoutPending.current) return;
+    logoutPending.current = true;
+    setLoggingOut(true);
+    const finish = begin("Keluar dari akun…");
+    try {
+      await signOut({ redirect: false });
+      router.replace("/login");
+    } catch {
+      message.error("Logout gagal. Coba kembali.");
+    } finally {
+      finish();
+      logoutPending.current = false;
+      setLoggingOut(false);
+    }
+  }
   const { data, loading, error, reload } = useData(
     `overview?view=${encodeURIComponent(view.join("/"))}`,
   );
@@ -366,7 +393,8 @@ export default function Studio({ view, user, guide }) {
               style={{ color: "#a4b0c8" }}
               aria-label="Logout"
               icon={<LogoutOutlined />}
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              loading={loggingOut}
+              onClick={logout}
             />
           </Tooltip>
         </div>
@@ -376,7 +404,7 @@ export default function Studio({ view, user, guide }) {
   if (!mounted)
     return (
       <div style={{ padding: 40 }}>
-        <Skeleton active />
+        <LoadingState />
       </div>
     );
   return (
@@ -460,9 +488,11 @@ export default function Studio({ view, user, guide }) {
             </Avatar>
           </div>
         </header>
-        <main className={s.content}>
+        <main className={s.content} aria-busy={loading}>
+          <Spin spinning={loading && !!data && page !== "panduan"} description="Memperbarui workspace…">
+          <div>
           {page === "panduan" ? <UserGuide sections={guide || []} /> : loading && !data ? (
-            <Skeleton active paragraph={{ rows: 10 }} />
+            <LoadingState label="Memuat workspace…" />
           ) : error ? (
             <>
               <Head
@@ -532,6 +562,8 @@ export default function Studio({ view, user, guide }) {
               )}
             </>
           )}
+          </div>
+          </Spin>
           <footer className={s.footer}>
             <span>MockLab Studio</span>
             <span>v1.0</span>
@@ -1043,7 +1075,7 @@ function Endpoints({ id, reloadOverview }) {
   const [quick, setQuick] = useState(null);
   const { run, busy } = useMutation();
   const router = useRouter();
-  if (loading) return <Skeleton active />;
+  if (loading) return <LoadingState />;
   if (error) return <Failure error={error} retry={reload} />;
   const items = data.endpoints.filter(
     (e) =>
@@ -1296,7 +1328,7 @@ function ProjectEditor({ id, onSaved }) {
   const [form] = Form.useForm();
   const mutation = useMutation();
   const router = useRouter();
-  if (state.loading) return <Skeleton active />;
+  if (state.loading) return <LoadingState />;
   if (state.error) return <Failure error={state.error} retry={state.reload} />;
   const p = id
     ? state.data
@@ -1310,6 +1342,7 @@ function ProjectEditor({ id, onSaved }) {
       <div className={s.formBox} style={{ maxWidth: 850 }}>
         <Form
           name="project"
+          disabled={mutation.busy}
           form={form}
           layout="vertical"
           initialValues={{
@@ -1431,7 +1464,7 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
   useEffect(() => {
     if (id && state.data?.project?.id) onProjectChange(state.data.project.id);
   }, [id, state.data, onProjectChange]);
-  if (state.loading) return <Skeleton active />;
+  if (state.loading) return <LoadingState />;
   if (state.error) return <Failure error={state.error} retry={state.reload} />;
   const endpoint = id ? state.data : null;
   const project = endpoint?.project || state.data;
@@ -1454,6 +1487,7 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
             <ApiOutlined /> &nbsp; Konfigurasi request
           </h2>
           <Form
+            disabled={busy}
             name="endpoint"
             form={form}
             layout="vertical"
@@ -1691,6 +1725,7 @@ function ScenarioEditor({ scenario, endpointId, onSaved, onCancel }) {
   };
   return (
     <Form
+      disabled={mutation.busy}
       name="scenario"
       form={form}
       layout="vertical"
@@ -1898,9 +1933,10 @@ function Playground({ id }) {
   const [body, setBody] = useState("{}");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [error, setError] = useState("");
   const copy = useCopy();
-  if (state.loading) return <Skeleton active />;
+  if (state.loading) return <LoadingState />;
   if (state.error) return <Failure error={state.error} retry={state.reload} />;
   const project = state.data;
   const endpoint =
@@ -1930,6 +1966,8 @@ function Playground({ id }) {
     return playgroundHeaders(headers, scenarioId);
   }
   async function send() {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError("");
     setResult(null);
@@ -1965,6 +2003,7 @@ function Playground({ id }) {
     } catch (e) {
       setError(e.message);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -1986,6 +2025,7 @@ function Playground({ id }) {
           <div className={s.toolbar}>
             <Select
               aria-label="Pilih endpoint untuk pengujian"
+              disabled={busy}
               style={{ flex: 1, minWidth: 220 }}
               value={endpoint.id}
               onChange={(value) => {
@@ -2057,7 +2097,7 @@ function Playground({ id }) {
             />
           )}
           <div className={s.editorGrid}>
-            <Form layout="vertical" component="section" className={s.formBox}>
+            <Form disabled={busy} layout="vertical" component="section" className={s.formBox}>
               <h2>Request</h2>
               <Form.Item label="Response scenario" extra="Hanya berlaku untuk request ini. Default endpoint tidak berubah. Pilihan ini mengisi header X-Mock-Scenario.">
                 <Select aria-label="Pilih response scenario" value={scenarioId} onChange={value => { setScenarioId(value); setResult(null); }} options={[
@@ -2156,7 +2196,7 @@ function Playground({ id }) {
             <section className={s.formBox}>
               <h2>Response</h2>
               {busy ? (
-                <Skeleton active />
+                <LoadingState label="Menunggu response endpoint…" />
               ) : !result ? (
                 <Blank title="Response akan muncul setelah Anda mengirim request." />
               ) : (
@@ -2395,7 +2435,7 @@ function Logs() {
       {state.error ? (
         <Failure error={state.error} retry={state.reload} />
       ) : state.loading ? (
-        <Skeleton active />
+        <LoadingState />
       ) : (
         <Panel
           title="Aktivitas request"
@@ -2429,7 +2469,7 @@ function Settings({ id, onSaved }) {
   const { run, busy } = useMutation();
   const router = useRouter();
   const copy = useCopy();
-  if (state.loading) return <Skeleton active />;
+  if (state.loading) return <LoadingState />;
   if (state.error) return <Failure error={state.error} retry={state.reload} />;
   const p = state.data;
   return (
@@ -2569,7 +2609,7 @@ function AllEndpoints() {
       ? "active"
       : "all",
   );
-  if (state.loading) return <Skeleton active />;
+  if (state.loading) return <LoadingState />;
   if (state.error) return <Failure error={state.error} retry={state.reload} />;
   const items = state.data.filter(
     (e) =>
