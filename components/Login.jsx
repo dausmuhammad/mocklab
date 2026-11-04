@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Form, Input, Modal, Typography } from "antd";
 import { ApiOutlined, ArrowRightOutlined, BookOutlined } from "@ant-design/icons";
 import styles from "./Studio.module.css";
-export default function Login() {
+export default function Login({ provider = "ldap" }) {
+  const isLdap = provider === "ldap";
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -20,7 +21,7 @@ export default function Login() {
       });
       if (result.error)
         setError(
-          "Login gagal. Periksa email, password, dan koneksi database server.",
+          "Login gagal. Periksa akun dan password, atau hubungi administrator.",
         );
       else {
         router.push("/");
@@ -67,7 +68,7 @@ export default function Login() {
         <Card variant="borderless">
           <Typography.Title level={2}>Masuk ke MockLab Studio</Typography.Title>
           <Typography.Paragraph type="secondary">
-            Gunakan email dan password akun Anda.
+            {isLdap ? "Gunakan NIK/username dan password kantor Anda." : "Gunakan email dan password akun lokal Anda."}
           </Typography.Paragraph>
           {error && (
             <Alert
@@ -79,16 +80,17 @@ export default function Login() {
           )}
           <Form layout="vertical" onFinish={login} requiredMark={false}>
             <Form.Item
-              name="email"
-              label="Email"
+              name={isLdap ? "username" : "email"}
+              label={isLdap ? "NIK / Username" : "Email"}
               rules={[
-                { required: true, message: "Masukkan email." },
-                { type: "email", message: "Email tidak valid." },
+                { required: true, whitespace: true, message: isLdap ? "Masukkan NIK/username." : "Masukkan email." },
+                ...(isLdap ? [] : [{ type: "email", message: "Email tidak valid." }]),
               ]}
             >
               <Input
                 autoComplete="username"
-                placeholder="developer@perusahaan.com"
+                placeholder={isLdap ? "NIK/username tanpa muf\\" : "developer@perusahaan.com"}
+                maxLength={isLdap ? 128 : 254}
               />
             </Form.Item>
             <Form.Item

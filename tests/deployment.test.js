@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { validateProductionConfig } from "../lib/production-config.js";
 import { appOrigin } from "../lib/origin.js";
 const valid = {
+  AUTH_PROVIDER: "local",
   DATABASE_URL: "postgresql://user:password@db:5432/mocklab",
   AUTH_SECRET: "a".repeat(48),
   AUTH_URL: "https://mocklab.example.com",

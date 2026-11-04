@@ -1,5 +1,7 @@
 # Deploy MockLab Studio
 
+**Branch `ldap`:** ikuti juga [Panduan LDAP](LDAP.md). Startup default memerlukan `LDAP_URL` yang sudah diisi; pilih `AUTH_PROVIDER=local` hanya untuk login lokal. Migration identitas LDAP harus diterapkan sebelum aplikasi branch ini dijalankan.
+
 Target: server Node.js/Docker dengan PostgreSQL dan reverse proxy HTTPS. Aplikasi membutuhkan server; static export tidak mendukung login, database, atau endpoint mock.
 
 ## Konfigurasi
@@ -88,4 +90,4 @@ Sebelum build, jalankan `npm run lint` dan `npm test`. Tes integrasi hanya boleh
 
 Repository menyediakan paket deploy dan konfigurasi contoh; belum ada publikasi ke server/domain. Sebelum rilis nyata, administrator perlu menyiapkan DNS, sertifikat TLS, credential produksi, backup terjadwal, serta rate limit proxy. Contoh Nginx perlu divalidasi di server tujuan dengan sertifikat aslinya.
 
-LDAP dan pembagian akses tim belum tersedia. Akses workspace masih berdasarkan pemilik proyek, dan response mock tetap statis. Mode publik/API key serta daftar CORS tetap ditentukan per proyek. Audit runtime dan hasil pemeriksaan aktual dicatat pada laporan review rilis.
+LDAP tersedia pada branch `ldap`; pembagian akses tim belum tersedia. Akses workspace masih berdasarkan pemilik proyek, dan response mock tetap statis. Mode publik/API key serta daftar CORS tetap ditentukan per proyek. Audit runtime dan hasil pemeriksaan aktual dicatat pada laporan review rilis.

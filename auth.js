@@ -2,6 +2,8 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { db } from "./lib/db";
+import { authProvider } from "./lib/ldap-config.js";
+import { authenticateLdap, provisionLdapUser } from "./lib/ldap-auth.js";
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   logger: {
@@ -12,8 +14,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   providers: [
     Credentials({
-      credentials: { email: {}, password: {} },
+      credentials: { username: {}, email: {}, password: {} },
       async authorize(credentials) {
+        if (authProvider() === "ldap") {
+          try {
+            const profile = await authenticateLdap(credentials.username, credentials.password);
+            if (!profile) return null;
+            const user = await provisionLdapUser(db, profile);
+            return { id: user.id, name: user.name, email: user.email };
+          } catch {
+            console.error("[auth] Login LDAP gagal; periksa konfigurasi, koneksi, atau konflik akun.");
+            return null;
+          }
+        }
         if (
           typeof credentials.email !== "string" ||
           typeof credentials.password !== "string" ||
@@ -24,7 +37,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: credentials.email.toLowerCase().trim() },
         });
         if (
-          !user ||
+          !user || user.ldapId || !user.passwordHash ||
           !(await bcrypt.compare(credentials.password, user.passwordHash))
         )
           return null;

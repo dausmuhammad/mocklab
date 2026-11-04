@@ -1,5 +1,7 @@
 # MockLab Studio
 
+**Branch `ldap`:** login kantor Active Directory tersedia dengan NIK/username dan password. Isi `LDAP_URL` pada `.env` sebelum login; lihat [Panduan LDAP](LDAP.md) untuk konfigurasi, migration, TLS, dan perilaku akun. Login lokal pada petunjuk lama di bawah hanya berlaku jika `AUTH_PROVIDER=local`. Default branch ini adalah `ldap`, tanpa fallback login lokal bila LDAP gagal.
+
 Workspace mock REST API berbahasa Indonesia. Next.js App Router 16.4.3, React 19, JavaScript/JSX, Ant Design 6, CSS Modules, Auth.js/NextAuth 5 beta, PostgreSQL 17 dan Prisma 6. Versi persis tersimpan di `package-lock.json`.
 
 Panduan penggunaan untuk developer dan System Analyst tersedia di [User Guide](USER_GUIDE.md), termasuk latihan alamat, validasi body, API key, CORS, dan troubleshooting.

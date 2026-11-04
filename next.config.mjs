@@ -2,7 +2,7 @@ const nextConfig = {
   devIndicators: false,
   ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" } : {}),
   poweredByHeader: false,
-  serverExternalPackages: ["@prisma/client", "bcryptjs"],
+  serverExternalPackages: ["@prisma/client", "bcryptjs", "ldapts"],
   turbopack: { root: process.cwd() },
   outputFileTracingRoot: process.cwd(),
   outputFileTracingIncludes: { "/**": ["./USER_GUIDE.md"] },

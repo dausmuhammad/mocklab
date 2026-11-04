@@ -1,5 +1,14 @@
 # Hasil verifikasi — 31 Oktober 2026
 
+## Branch ldap — 4 November 2026
+
+- Lint, 23 tes unit (termasuk bind/search LDAP v3 melalui TCP loopback), dan build produksi lulus.
+- Tiga migration diterapkan pada database pengembangan cloud, termasuk identitas LDAP; tanpa reset database.
+- Suite integrasi lama lulus 18 hasil tes dalam mode lokal. Pemeriksaan provisioning PostgreSQL membuktikan ID LDAP stabil, passwordHash null, serta konflik email ditolak.
+- Login HTTP pada build produksi dalam mode LDAP diuji dengan server tiruan lokal: form NIK, health database, password salah/kosong ditolak, bind berhasil, sesi Auth.js, akses daftar proyek, dan login ulang dengan ID yang sama lulus. Data akun QA dihapus setelah tes.
+- Hostname kantor belum diisi. Koneksi Active Directory kantor, jaringan/VPN, sertifikat kantor, dan negosiasi LDAPS/StartTLS nyata belum diverifikasi. Pilihan TLS diuji melalui client tiruan; pengujian protokol lokal memakai LDAP biasa.
+- Catatan di bawah adalah riwayat lingkungan sebelumnya, bukan hasil pemeriksaan cloud terbaru.
+
 Review tampilan dan paket deploy terbaru (1 November 2026) tersedia di [RELEASE_REVIEW.md](RELEASE_REVIEW.md). Panduan deployment ada di [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Pembaruan 1 November 2026: request body dan Drawer

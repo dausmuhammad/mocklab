@@ -4,7 +4,7 @@
 
 MockLab Studio membantu developer dan System Analyst membuat mock REST API, menentukan contoh response, menguji integrasi frontend, serta membagikan URL pengujian tanpa menulis backend untuk setiap endpoint.
 
-Panduan ini mengikuti fitur yang sudah tersedia. Login menggunakan **akun lokal**. Login LDAP, pembagian akses berdasarkan tim, dan response dinamis belum aktif.
+Pada branch `ldap`, login menggunakan **NIK/username dan password kantor** setelah administrator mengatur server Active Directory. Masukkan username saja, tanpa awalan `muf\`. Mode lokal masih tersedia jika administrator memilih `AUTH_PROVIDER=local`. Lihat [Panduan LDAP](LDAP.md). Pembagian akses berdasarkan tim dan response dinamis belum aktif.
 
 ## Daftar isi
 
@@ -48,7 +48,7 @@ Alur utamanya:
 
 1. Pastikan aplikasi dan PostgreSQL sedang berjalan.
 2. Buka [MockLab lokal](http://localhost:3000).
-3. Masukkan email dan password akun lokal yang diberikan administrator.
+3. Masukkan NIK/username dan password kantor. Dalam mode lokal, masukkan email dan password akun lokal.
 4. Klik **Masuk**.
 
 Belum tersedia registrasi publik dan reset password mandiri. Hubungi administrator jika belum mempunyai akun atau lupa password. Jangan membagikan password melalui chat atau menaruhnya dalam konfigurasi endpoint.
@@ -453,7 +453,7 @@ Jika muncul **409: data telah berubah**, ada penyimpanan lain setelah formulir d
 | Gejala/status | Penyebab yang perlu diperiksa | Tindakan |
 | --- | --- | --- |
 | Halaman tidak dapat dijangkau | Server aplikasi belum berjalan atau alamat/port salah. | Jalankan aplikasi; administrator lokal dapat memakai `npm run dev`. |
-| Login gagal | Email/password lokal tidak cocok atau database tidak tersedia. | Periksa akun lokal dan koneksi; LDAP belum aktif. |
+| Login gagal | Akun/password tidak cocok, server LDAP/database tidak tersedia, atau email berbenturan dengan akun lama. | Periksa akun dan hubungi administrator; lihat panduan LDAP. |
 | Workspace belum terhubung | PostgreSQL tidak berjalan, konfigurasi koneksi salah, atau migration belum diterapkan. | Minta administrator memeriksa database dan README. |
 | 400 dari mock | JSON request rusak pada endpoint dengan validasi aktif. | Periksa kurung, kutip, koma, dan format JSON. |
 | 401 dari mock | Proyek mewajibkan API key; key hilang/salah/sudah dirotasi. | Isi header `X-API-Key` dengan key yang masih berlaku. |
@@ -487,7 +487,7 @@ Status 404, 422, atau 500 juga bisa sengaja dikembalikan oleh **scenario default
 | Sesi login | Maksimum 8 jam; login ulang bila berakhir. |
 | Retensi log | Tujuh hari; sekitar 10.000 log per proyek. |
 
-Belum tersedia: login LDAP, pemisahan proyek berdasarkan tim, role anggota, import/export, import OpenAPI, response template dinamis, dan proxy ke URL eksternal.
+Belum tersedia: pemisahan proyek berdasarkan tim, role anggota, import/export, import OpenAPI, response template dinamis, dan proxy ke URL eksternal.
 
 Data konfigurasi proyek disimpan di PostgreSQL dan tetap ada setelah refresh atau restart aplikasi. Pada lingkungan lokal ini, database `mocklab` berada pada instance PostgreSQL Docker bersama di **localhost:5432**. Container lama port 55432 sudah dihentikan; volumenya hanya cadangan sebelum pemindahan. Perubahan data berikutnya menggunakan instance 5432.
 
