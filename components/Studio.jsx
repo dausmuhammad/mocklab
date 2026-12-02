@@ -16,6 +16,7 @@ import {
   Button,
   Descriptions,
   Drawer,
+  Dropdown,
   Empty,
   Form,
   Input,
@@ -79,6 +80,9 @@ const formatDate = (value) =>
     minute: "2-digit",
   });
 const pretty = (v) => JSON.stringify(v, null, 2);
+const emptyResponseLabels = { 204: "No Content", 205: "Reset Content", 304: "Not Modified" };
+const responseLabels = { 200: "OK", 201: "Created", 400: "Bad Request", 401: "Unauthorized", 404: "Not Found", 422: "Unprocessable Content", 500: "Internal Server Error", ...emptyResponseLabels };
+const httpStatusColor = status => status < 300 ? "green" : status < 400 ? "blue" : status < 500 ? "orange" : "red";
 async function call(path, method = "GET", body) {
   const response = await fetch(`/api/manage/${path}`, {
     method,
@@ -136,27 +140,26 @@ function useData(path) {
 export function Method({ value }) {
   return <span className={`${s.method} ${s[value]}`}>{value}</span>;
 }
-function Failure({ error, retry }) {
+function Failure({ error, retry, page = false }) {
   return (
     <Alert
       className={s.error}
       showIcon
       type="error"
-      title="Data tidak dapat dimuat"
+      title={page ? <h1 className={s.failureTitle}>Data tidak dapat dimuat</h1> : "Data tidak dapat dimuat"}
       description={error}
       action={
-        <Button size="small" onClick={retry}>
+          <Button onClick={retry}>
           Coba lagi
         </Button>
       }
     />
   );
 }
-function Head({ eyebrow, title, description, children }) {
+function Head({ title, description, children }) {
   return (
     <div className={s.pageHead}>
       <div>
-        {eyebrow && <span className={s.eyebrow}>{eyebrow}</span>}
         <h1>{title}</h1>
         <p className={s.subtitle}>{description}</p>
       </div>
@@ -175,11 +178,11 @@ function Panel({ title, extra, children, padded = false }) {
     </section>
   );
 }
-function Blank({ title, href, action }) {
+function Blank({ title, href, action, onAction }) {
   return (
     <div className={s.empty}>
       <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={title}>
-        {href && (
+        {onAction ? <Button onClick={onAction}>{action}</Button> : href && (
           <Link href={href}>
             <Button type="primary" icon={<PlusOutlined />}>
               {action}
@@ -265,8 +268,8 @@ export default function Studio({ view, user, guide }) {
   const section =
     page.startsWith("project-") || (page === "projects" && !id)
       ? "projects"
-      : page.startsWith("endpoint") || (page === "projects" && id)
-        ? "endpoints"
+      : page.startsWith("endpoint-") || (page === "projects" && id)
+        ? "project-endpoints"
         : page;
   const navigation = [
     {
@@ -284,8 +287,14 @@ export default function Studio({ view, user, guide }) {
     },
     {
       key: "endpoints",
+      href: "/endpoints",
+      title: "Semua endpoint",
+      icon: <ApiOutlined />,
+    },
+    {
+      key: "project-endpoints",
       href: selectedId ? `/projects/${selectedId}` : "/projects",
-      title: "Endpoints",
+      title: "Endpoint proyek",
       icon: <ApiOutlined />,
     },
     {
@@ -308,69 +317,39 @@ export default function Studio({ view, user, guide }) {
     },
     { key: "panduan", href: "/panduan", title: "Panduan", icon: <BookOutlined /> },
   ];
+  const projectNavigation = ["project-endpoints", "playground", "settings"];
+  const navItems = (items) => items.map((n) => (
+    <Link
+      key={n.key}
+      href={n.href}
+      aria-current={section === n.key ? "page" : undefined}
+      className={`${s.navLink} ${section === n.key ? s.navActive : ""}`}
+      onClick={() => setMobile(false)}
+    >
+      <span className={s.navIcon} aria-hidden="true">{n.icon}</span>
+      {n.title}
+      {n.count !== undefined && <span className={s.navCount}>{n.count}</span>}
+    </Link>
+  ));
   const nav = (
     <>
       <Link href="/" className={s.brand}>
         <span className={s.logo}>
-          <ApiOutlined />
+            <span aria-hidden="true">{"{ }"}</span>
         </span>
         MockLab <b>Studio</b>
       </Link>
-      <div className={s.workspaceLabel}>MENU</div>
-      <nav aria-label="Navigasi utama">
-        {navigation.map((n) => (
-          <Link
-            key={n.key}
-            href={n.href}
-            className={`${s.navLink} ${section === n.key ? s.navActive : ""}`}
-            onClick={() => setMobile(false)}
-          >
-            <span className={s.navIcon}>{n.icon}</span>
-            {n.title}
-            {n.count !== undefined && (
-              <span className={s.navCount}>{n.count}</span>
-            )}
-          </Link>
-        ))}
+      <div className={s.workspaceLabel}>Workspace</div>
+      <nav aria-label="Workspace">
+        {navItems(navigation.filter(n => !projectNavigation.includes(n.key)))}
       </nav>
-      <div className={s.workspaceLabel}>PROYEK</div>
-      {projects.slice(0, 4).map((p) => (
-        <Link
-          className={s.sideProject}
-          key={p.id}
-          href={`/projects/${p.id}`}
-          onClick={() => {
-            setSelected(p.id);
-            setMobile(false);
-          }}
-        >
-          <i className={s.projectDot} />
-          <span>{p.name}</span>
-        </Link>
-      ))}
-      <Link href="/project-new" className={s.sideProject}>
-        <PlusOutlined /> Proyek baru
-      </Link>
-      <div className={s.sideBottom}>
-        <div className={s.profile}>
-          <Avatar style={{ background: "#4f4676", color: "#d3caff" }}>
-            {user.name?.[0] || "D"}
-          </Avatar>
-          <div className={s.profileText}>
-            <strong>{user.name}</strong>
-            <span title={user.email}>{user.email}</span>
-          </div>
-          <Tooltip title="Logout">
-            <Button
-              type="text"
-              style={{ color: "#a4b0c8" }}
-              aria-label="Logout"
-              icon={<LogoutOutlined />}
-              onClick={() => signOut({ callbackUrl: "/login" })}
-            />
-          </Tooltip>
-        </div>
+      <div className={s.workspaceLabel}>
+        {project ? `Proyek aktif · ${project.name}` : "Proyek aktif"}
       </div>
+      <nav aria-label="Proyek aktif">
+        {project ? navItems(navigation.filter(n => projectNavigation.includes(n.key))) :
+          <Link className={s.navLink} href="/projects" onClick={() => setMobile(false)}>Pilih atau buat proyek</Link>}
+      </nav>
     </>
   );
   if (!mounted)
@@ -381,6 +360,7 @@ export default function Studio({ view, user, guide }) {
     );
   return (
     <div className={`${s.shell} ${dark ? s.dark : ""}`}>
+      <a className={s.skipLink} href="#konten">Lewati ke konten</a>
       <aside className={s.sidebar}>{nav}</aside>
       <Drawer
         title="MockLab Studio"
@@ -389,7 +369,7 @@ export default function Studio({ view, user, guide }) {
         onClose={() => setMobile(false)}
         styles={{
           body: {
-            background: "#101c34",
+            background: "var(--studio-nav)",
             padding: 20,
             display: "flex",
             flexDirection: "column",
@@ -405,13 +385,19 @@ export default function Studio({ view, user, guide }) {
               className={s.mobileMenu}
               type="text"
               aria-label="Buka navigasi"
+              aria-expanded={mobile}
               icon={<MenuOutlined />}
               onClick={() => setMobile(true)}
             />
             <Select
               aria-label="Pilih proyek"
+              aria-description={project ? `Proyek aktif: ${project.name}` : undefined}
               placeholder="Pilih proyek"
-              style={{ width: 205 }}
+              className={s.projectPicker}
+              styles={{ root: { minHeight: 44, paddingBlock: 2 } }}
+              showSearch={{ optionFilterProp: "label" }}
+              labelRender={({ label }) => <span className={s.projectPickerLabel} title={label}>{label}</span>}
+              optionRender={({ label }) => <span className={s.projectPickerOption}>{label}</span>}
               value={project?.id}
               options={projects.map((p) => ({ label: p.name, value: p.id }))}
               onChange={(value) => {
@@ -423,7 +409,7 @@ export default function Studio({ view, user, guide }) {
             <span className={s.headerDivider} />
             <Breadcrumb
               items={[
-                { title: "MockLab" },
+                { title: "Workspace" },
                 {
                   title:
                     navigation.find((n) => n.key === section)?.title ||
@@ -452,31 +438,38 @@ export default function Studio({ view, user, guide }) {
                 onClick={() => setDark(!dark)}
               />
             </Tooltip>
-            <Avatar
-              size={32}
-              style={{ background: "#eeebff", color: "#7160ce" }}
+            <Dropdown
+              trigger={["click"]}
+              placement="bottomRight"
+              menu={{ items: [{
+                key: "account",
+                type: "group",
+                label: <div className={s.accountDetails}>
+                  {user.name && <strong>{user.name}</strong>}
+                  <span>{user.email}</span>
+                </div>,
+                children: [{
+                  key: "logout",
+                  label: "Keluar",
+                  danger: true,
+                  icon: <LogoutOutlined />,
+                  onClick: () => signOut({ callbackUrl: "/login" }),
+                }],
+              }] }}
             >
-              {user.name?.[0] || "D"}
-            </Avatar>
+              <Button type="text" className={s.accountTrigger} aria-label="Menu akun" aria-haspopup="menu">
+                <Avatar size={32} className={s.accountAvatar} aria-hidden="true">
+                  {user.name?.[0] || user.email?.[0]?.toUpperCase() || "D"}
+                </Avatar>
+              </Button>
+            </Dropdown>
           </div>
         </header>
-        <main className={s.content}>
+        <main id="konten" tabIndex={-1} className={s.content}>
           {page === "panduan" ? <UserGuide sections={guide || []} /> : loading && !data ? (
             <Skeleton active paragraph={{ rows: 10 }} />
           ) : error ? (
-            <>
-              <Head
-                title="Data tidak dapat dimuat"
-                description="Data proyek belum dapat dimuat."
-              />
-              <Failure error={error} retry={reload} />
-              <Alert
-                type="info"
-                showIcon
-                title="Selesaikan konfigurasi database"
-                description="Pastikan layanan database tersedia, lalu coba lagi. Hubungi administrator jika masalah berlanjut."
-              />
-            </>
+            <Failure error={error} retry={reload} page />
           ) : (
             <>
               {page === "dashboard" && <Dashboard data={data} />}
@@ -487,7 +480,7 @@ export default function Studio({ view, user, guide }) {
                   reload={reload}
                 />
               )}
-              {page === "endpoints" && <AllEndpoints />}
+              {page === "endpoints" && <AllEndpoints key={searchParams.toString()} />}
               {page === "projects" && id && (
                 <Endpoints key={id} id={id} reloadOverview={reload} />
               )}
@@ -508,7 +501,10 @@ export default function Studio({ view, user, guide }) {
                 />
               )}
               {page === "playground" && id && <Playground key={id} id={id} />}
-              {page === "logs" && <Logs />}
+              {page === "logs" && <Logs key={searchParams.toString()} projectId={project?.id} />}
+              {["playground", "settings"].includes(page) && !id && (
+                <Blank title="Pilih proyek untuk melanjutkan." href="/projects" action="Lihat proyek" />
+              )}
               {page === "settings" && id && (
                 <Settings key={id} id={id} onSaved={reload} />
               )}
@@ -545,19 +541,27 @@ export default function Studio({ view, user, guide }) {
 function Dashboard({ data }) {
   const total = data.requests;
   const success = data.distribution
-    .filter((d) => d.status < 400)
+    .filter((d) => d.status >= 200 && d.status < 300)
     .reduce((n, d) => n + d._count, 0);
   const groups = [
     { label: "Sukses", range: "2xx", value: 200, color: "#25b39c" },
-    { label: "Redirect", range: "3xx", value: 300, color: "#7d71e6" },
-    { label: "Client error", range: "4xx", value: 400, color: "#e8b159" },
-    { label: "Server error", range: "5xx", value: 500, color: "#e57585" },
+    { label: "Pengalihan", range: "3xx", value: 300, color: "#5277ce" },
+    { label: "Error request", range: "4xx", value: 400, color: "#c68425" },
+    { label: "Error server", range: "5xx", value: 500, color: "#d94e66" },
   ].map((g) => ({
     ...g,
     count: data.distribution
       .filter((d) => d.status >= g.value && d.status < g.value + 100)
       .reduce((n, d) => n + d._count, 0),
   }));
+  if (!data.projects.length) return (
+    <>
+      <Head title="Dashboard" description="Siapkan mock API pertama Anda." />
+      <Panel title="Mulai dengan proyek pertama">
+        <Blank title="Buat proyek, tambahkan endpoint, lalu kirim request pertama dari Playground." href="/project-new" action="Buat proyek" />
+      </Panel>
+    </>
+  );
   return (
     <>
       <Head title="Dashboard" description="Ringkasan proyek dan aktivitas API.">
@@ -567,25 +571,27 @@ function Dashboard({ data }) {
           </Button>
         </Link>
       </Head>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-        }}
-      >
-        <span className={s.tiny}>
-          <ClockCircleOutlined /> &nbsp; Aktivitas 7 hari terakhir ·{" "}
-          {new Date(data.since).toLocaleDateString("id-ID")} – hari ini
-        </span>
-        <span className={s.statusPill}>
-          <i className={s.projectDot} />
-          Database terhubung
-        </span>
-      </div>
-      <div className={s.stats}>
-        {[
+      <div className={s.dashboardMetrics}>
+        {[{ title: "Aktivitas tujuh hari terakhir", cards: [
+          {
+            label: "Total request",
+            value: total.toLocaleString("id-ID"),
+            foot: "Dalam 7 hari terakhir",
+            icon: <ThunderboltOutlined />,
+            href: "/logs",
+            color: "blue",
+          },
+          {
+            label: "Response 2xx",
+            value: total ? `${Math.round((success / total) * 100)}%` : "—",
+            foot: total
+              ? `${success} response berhasil`
+              : "Belum ada request masuk",
+            icon: <CheckCircleOutlined />,
+            href: "/logs?status=200",
+            color: "amber",
+          },
+        ] }, { title: "Proyek dan endpoint", cards: [
           {
             label: "Total proyek",
             value: data.projects.length,
@@ -602,39 +608,34 @@ function Dashboard({ data }) {
             href: "/endpoints?active=1",
             color: "teal",
           },
-          {
-            label: "Total request",
-            value: total.toLocaleString("id-ID"),
-            foot: "Dalam 7 hari terakhir",
-            icon: <ThunderboltOutlined />,
-            href: "/logs",
-            color: "blue",
-          },
-          {
-            label: "Response berhasil",
-            value: total ? `${Math.round((success / total) * 100)}%` : "—",
-            foot: total
-              ? `${success} response dengan status < 400`
-              : "Belum ada request masuk",
-            icon: <CheckCircleOutlined />,
-            href: "/logs?status=success",
-            color: "amber",
-          },
-        ].map((stat) => (
-          <Link key={stat.label} className={s.statCard} href={stat.href}>
-            <div className={s.statTop}>
-              {stat.label}
-              <span className={`${s.statIcon} ${s[stat.color] || ""}`}>
-                {stat.icon}
-              </span>
+        ] }].map(group => (
+          <section key={group.title} className={s.metricGroup}>
+            <h2>{group.title}</h2>
+            <div className={s.stats}>
+              {group.cards.map(stat => (
+                <Link key={stat.label} className={s.statCard} href={stat.href}>
+                  <div className={s.statTop}>
+                    {stat.label}
+                    <span className={`${s.statIcon} ${s[stat.color] || ""}`}>
+                      {stat.icon}
+                    </span>
+                  </div>
+                  <div className={s.statValue}>{stat.value}</div>
+                  <span className={s.statFoot}>{stat.foot}</span>
+                </Link>
+              ))}
             </div>
-            <div className={s.statValue}>{stat.value}</div>
-            <span className={s.statFoot}>{stat.foot}</span>
-          </Link>
+          </section>
         ))}
       </div>
       <div className={s.columns}>
-        <div>
+        <div className={s.dashboardActivity}>
+          <Panel
+            title="Request terbaru"
+            extra={<Button type="link" href="/logs">Semua log <ArrowRightOutlined /></Button>}
+          >
+            <LogTable items={data.recent} compact />
+          </Panel>
           <Panel
             title="Proyek Anda"
             extra={
@@ -645,13 +646,6 @@ function Dashboard({ data }) {
               </Link>
             }
           >
-            {!data.projects.length ? (
-              <Blank
-                title="Mulai dengan proyek API pertama Anda."
-                href="/project-new"
-                action="Buat proyek"
-              />
-            ) : (
               <ResponsiveTable
                 dataSource={data.projects.slice(0, 4)}
                 rowKey="id"
@@ -659,7 +653,7 @@ function Dashboard({ data }) {
                 scroll={{ x: 470 }}
                 columns={[
                   {
-                    title: "NAMA PROYEK",
+                    title: "Nama proyek",
                     dataIndex: "name",
                     render: (name, p) => (
                       <Link className={s.tableLink} href={`/projects/${p.id}`}>
@@ -667,8 +661,8 @@ function Dashboard({ data }) {
                           shape="square"
                           size={32}
                           style={{
-                            background: "#f0edff",
-                            color: "#7967db",
+                            background: "var(--studio-tint)",
+                            color: "var(--studio-accent)",
                             marginRight: 10,
                           }}
                           icon={<ApiOutlined />}
@@ -684,7 +678,7 @@ function Dashboard({ data }) {
                     ),
                   },
                   {
-                    title: "ENDPOINT",
+                    title: "Endpoint",
                     render: (_, p) => (
                       <span className={s.tiny}>
                         {p._count.endpoints} endpoint
@@ -692,7 +686,7 @@ function Dashboard({ data }) {
                     ),
                   },
                   {
-                    title: "STATUS",
+                    title: "Status",
                     render: (_, p) => (
                       <Badge
                         status={p.active ? "success" : "default"}
@@ -717,22 +711,9 @@ function Dashboard({ data }) {
                   },
                 ]}
               />
-            )}
-          </Panel>
-          <Panel
-            title="Request terbaru"
-            extra={
-              <Link href="/logs">
-                <Button type="link" size="small">
-                  Semua log <ArrowRightOutlined />
-                </Button>
-              </Link>
-            }
-          >
-            <LogTable items={data.recent} compact />
           </Panel>
         </div>
-        <div>
+        <div className={s.dashboardDistribution}>
           <Panel
             title="Distribusi response"
             extra={<small>7 hari terakhir</small>}
@@ -772,33 +753,10 @@ function Dashboard({ data }) {
             ))}
             {!total && (
               <p className={s.muted}>
-                Kirim request dari playground untuk melihat distribusi.
+                Kirim request dari Playground untuk melihat distribusi.
               </p>
             )}
           </Panel>
-          <div className={s.quickStart}>
-            <h3>
-              <ExperimentOutlined /> &nbsp; Uji endpoint
-            </h3>
-            <p>Periksa status, headers, dan body response di playground.</p>
-            <Link
-              href={
-                data.projects[0]
-                  ? `/playground/${data.projects[0].id}`
-                  : "/project-new"
-              }
-            >
-              <Button
-                size="small"
-                icon={<ArrowRightOutlined />}
-                iconPlacement="end"
-              >
-                {data.projects.length
-                  ? "Buka playground"
-                  : "Buat proyek pertama"}
-              </Button>
-            </Link>
-          </div>
         </div>
       </div>
     </>
@@ -854,9 +812,10 @@ function Projects({ projects, reload }) {
       </div>
       {!filtered.length ? (
         <Blank
-          title="Belum ada proyek yang sesuai."
-          href="/project-new"
-          action="Buat proyek"
+          title={projects.length ? "Tidak ada proyek yang cocok dengan filter." : "Belum ada proyek."}
+          href={projects.length ? undefined : "/project-new"}
+          action={projects.length ? "Hapus filter" : "Buat proyek"}
+          onAction={projects.length ? () => { setQuery(""); setFilter("all"); setPage(1); } : undefined}
         />
       ) : (
         <>
@@ -890,9 +849,9 @@ function Projects({ projects, reload }) {
                   <span>{p._count.logs} request tersimpan</span>
                 </div>
                 <div className={s.formActions}>
-                  <Tooltip title="Quick view">
+                  <Tooltip title="Ringkasan">
                     <Button
-                      aria-label={`Quick view ${p.name}`}
+                      aria-label={`Ringkasan ${p.name}`}
                       icon={<MoreOutlined />}
                       onClick={() => setQuick(p)}
                     />
@@ -909,11 +868,11 @@ function Projects({ projects, reload }) {
                   </Link>
                 </div>
               </article>
-              <div className={s.projectMobileCard}><MobileCard title={p.name} subtitle={`${p.active ? "Aktif" : "Nonaktif"} · ${p._count.endpoints} endpoint`}>
+              <div className={s.projectMobileCard}><MobileCard title={p.name} subtitle={`${p.active ? "Aktif" : "Nonaktif"} · ${p._count.endpoints} endpoint`}
+                actions={<><Button type="primary" href={`/projects/${p.id}`}>Buka proyek</Button><Button onClick={() => setQuick(p)}>Ringkasan</Button></>}>
                 <div className={s.projectMobileBody}>
                   <p>{p.description || "Belum ada deskripsi proyek."}</p>
                   <code>/mock/{p.slug}</code><p>{p._count.logs} request tersimpan</p>
-                  <div className={s.projectMobileActions}><Button aria-label={`Quick view ${p.name}`} icon={<MoreOutlined />} onClick={() => setQuick(p)}>Ringkasan</Button><Link href={`/projects/${p.id}`}><Button type="primary" icon={<ArrowRightOutlined />}>Buka proyek</Button></Link></div>
                 </div>
               </MobileCard></div></Fragment>
             ))}
@@ -1010,20 +969,19 @@ function BaseURL({ project }) {
   return (
     <>
       <div className={s.baseUrl}>
-        <GlobalOutlined style={{ color: "#8c7de4" }} />
-        <span className={s.tiny}>BASE URL</span>
+        <GlobalOutlined />
+        <span className={s.tiny}>Base URL</span>
         <code>{url}</code>
-        <Tag color={project.accessMode === "PUBLIC" ? "cyan" : "purple"}>
+        <Tag color={project.accessMode === "PUBLIC" ? "cyan" : "blue"}>
           {project.accessMode === "PUBLIC" ? "Publik" : "API key"}
         </Tag>
         <Tooltip title="Salin base URL">
           <Button
             type="text"
             size="small"
-            aria-label="Salin base URL"
             icon={<CopyOutlined />}
             onClick={() => copy(url)}
-          />
+          >Salin URL</Button>
         </Tooltip>
       </div>
       {new URL(url).hostname === "localhost" && (
@@ -1081,7 +1039,7 @@ function Endpoints({ id, reloadOverview }) {
           aria-label="Filter method"
           value={method}
           onChange={setMethod}
-          style={{ width: 145 }}
+          style={{ width: 168 }}
           options={[
             { value: "all", label: "Semua method" },
             ...methods.map((m) => ({ value: m, label: m })),
@@ -1098,16 +1056,16 @@ function Endpoints({ id, reloadOverview }) {
           <Button icon={<ExperimentOutlined />}>Playground</Button>
         </Link>
         <Link href={`/settings/${id}`}>
-          <Button icon={<SettingOutlined />} aria-label="Pengaturan proyek"><span className={s.mobileButtonLabel}>Pengaturan</span></Button>
+          <Button icon={<SettingOutlined />}>Pengaturan</Button>
         </Link>
       </div>
       <Panel
-        title={`Endpoints (${items.length})`}
-        extra={<span className={s.tiny}>Path statis diprioritaskan</span>}
+        title={`Endpoint proyek (${items.length})`}
       >
         <ResponsiveTable
           rowKey="id"
           dataSource={items}
+          mobileActions={(endpoint) => <><Button href={`/endpoint-edit/${endpoint.id}`}>Edit endpoint</Button><Button onClick={() => setQuick(endpoint)}>Ringkasan</Button></>}
           scroll={{ x: 800 }}
           pagination={{
             pageSize: 10,
@@ -1117,20 +1075,21 @@ function Endpoints({ id, reloadOverview }) {
           locale={{
             emptyText: (
               <Blank
-                title="Belum ada endpoint yang sesuai."
-                href={`/endpoint-new/${id}`}
-                action="Buat endpoint"
+                title={data.endpoints.length ? "Tidak ada endpoint yang cocok dengan filter." : "Belum ada endpoint."}
+                href={data.endpoints.length ? undefined : `/endpoint-new/${id}`}
+                action={data.endpoints.length ? "Hapus filter" : "Buat endpoint"}
+                onAction={data.endpoints.length ? () => { setQuery(""); setMethod("all"); setStatus("all"); } : undefined}
               />
             ),
           }}
           columns={[
             {
-              title: "METHOD",
+              title: "Method",
               width: 95,
               render: (_, e) => <Method value={e.method} />,
             },
             {
-              title: "ENDPOINT",
+              title: "Endpoint",
               render: (_, e) => (
                 <Link className={s.tableLink} href={`/endpoint-edit/${e.id}`}>
                   <span className={s.path}>{e.path}</span>
@@ -1141,7 +1100,7 @@ function Endpoints({ id, reloadOverview }) {
               ),
             },
             {
-              title: "SCENARIO DEFAULT",
+              title: "Scenario default",
               render: (_, e) => {
                 const d = e.scenarios.find((x) => x.isDefault);
                 return d ? (
@@ -1157,7 +1116,7 @@ function Endpoints({ id, reloadOverview }) {
               },
             },
             {
-              title: "STATUS",
+              title: "Status",
               render: (_, e) => (
                 <Badge
                   status={e.active ? "success" : "default"}
@@ -1170,7 +1129,7 @@ function Endpoints({ id, reloadOverview }) {
               ),
             },
             {
-              title: "DIPERBARUI",
+              title: "Diperbarui",
               render: (_, e) => (
                 <span className={s.tiny}>{formatDate(e.updatedAt)}</span>
               ),
@@ -1180,10 +1139,10 @@ function Endpoints({ id, reloadOverview }) {
               width: 95,
               render: (_, e) => (
                 <Space>
-                  <Tooltip title="Quick view">
+                  <Tooltip title="Ringkasan">
                     <Button
                       type="text"
-                      aria-label={`Quick view ${e.name}`}
+                      aria-label={`Ringkasan ${e.name}`}
                       icon={<MoreOutlined />}
                       onClick={() => setQuick(e)}
                     />
@@ -1202,7 +1161,7 @@ function Endpoints({ id, reloadOverview }) {
         />
       </Panel>
       <Drawer
-        title="Quick view endpoint"
+        title="Ringkasan endpoint"
         open={!!quick}
         onClose={() => setQuick(null)}
         size={500}
@@ -1240,7 +1199,7 @@ function Endpoints({ id, reloadOverview }) {
             {quick.scenarios.map((sc) => (
               <div key={sc.id} className={s.scenarioItem}>
                 <span>
-                  {sc.name} {sc.isDefault && <Tag color="purple">Default</Tag>}
+                  {sc.name} {sc.isDefault && <Tag color="green">Default</Tag>}
                 </span>
                 <Tag>{sc.status}</Tag>
               </div>
@@ -1307,7 +1266,6 @@ function ProjectEditor({ id, onSaved }) {
         title={id ? "Edit proyek" : "Buat proyek baru"}
         description="Tentukan nama, URL, dan akses proyek."
       />
-      <div className={s.formBox} style={{ maxWidth: 850 }}>
         <Form
           name="project"
           form={form}
@@ -1335,13 +1293,7 @@ function ProjectEditor({ id, onSaved }) {
             }
           }}
         >
-          <ProjectFields />
-          <Alert
-            type="info"
-            showIcon
-            title="Slug bukan autentikasi"
-            description="Pada mode publik, siapa pun yang mengetahui URL dapat memanggil mock. Pilih mode API key untuk membatasi akses."
-          />
+          <ProjectFields form={form} />
           <div className={s.formActions}>
             <Button onClick={() => router.back()}>Batal</Button>
             <Button type="primary" htmlType="submit" loading={mutation.busy}>
@@ -1349,13 +1301,16 @@ function ProjectEditor({ id, onSaved }) {
             </Button>
           </div>
         </Form>
-      </div>
     </>
   );
 }
-function ProjectFields() {
+function ProjectFields({ form }) {
+  const slug = Form.useWatch("slug", form);
+  const accessMode = Form.useWatch("accessMode", form);
   return (
-    <>
+    <div className={s.editorGrid}>
+      <section className={s.formBox}>
+      <h2>Identitas proyek</h2>
       <div className={s.formRow}>
         <Form.Item
           name="name"
@@ -1387,6 +1342,9 @@ function ProjectFields() {
           <Input placeholder="customer-portal-api" />
         </Form.Item>
       </div>
+      <p className={s.fieldNote}>
+        Preview base URL <code>{window.location.origin}/mock/{slug?.trim() || "<slug>"}</code>
+      </p>
       <Form.Item name="description" label="Deskripsi">
         <Input.TextArea
           rows={3}
@@ -1395,8 +1353,13 @@ function ProjectFields() {
           placeholder="Jelaskan kegunaan proyek ini..."
         />
       </Form.Item>
+      </section>
+      <section className={s.formBox}>
+      <h2>Akses dan koneksi</h2>
       <div className={s.formRow}>
-        <Form.Item name="accessMode" label="Mode akses mock">
+        <Form.Item name="accessMode" label="Mode akses mock" extra={accessMode === "API_KEY" ?
+          "Setiap request wajib menyertakan header X-API-Key." :
+          "Siapa pun yang dapat menjangkau URL proyek bisa memanggil mock."}>
           <Select
             options={[
               { label: "Publik", value: "PUBLIC" },
@@ -1410,7 +1373,7 @@ function ProjectFields() {
       </div>
       <Form.Item
         name="corsOrigins"
-        label="CORS allowed origins"
+        label="Origin CORS yang diizinkan"
         extra="Satu origin per baris, tanpa trailing slash. Contoh: http://localhost:5173. Kosong berarti hanya origin aplikasi ini."
       >
         <Input.TextArea
@@ -1418,7 +1381,8 @@ function ProjectFields() {
           placeholder={"http://localhost:5173\nhttps://frontend.example.com"}
         />
       </Form.Item>
-    </>
+      </section>
+    </div>
   );
 }
 
@@ -1428,6 +1392,9 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
   const { run, busy } = useMutation();
   const router = useRouter();
   const [editing, setEditing] = useState(null);
+  const [validationOpen, setValidationOpen] = useState(false);
+  const method = Form.useWatch("method", form);
+  const validation = Form.useWatch("requestValidation", form);
   useEffect(() => {
     if (id && state.data?.project?.id) onProjectChange(state.data.project.id);
   }, [id, state.data, onProjectChange]);
@@ -1438,20 +1405,19 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
   return (
     <>
       <Head
-        eyebrow={project.name}
-        title={id ? "Editor endpoint" : "Buat endpoint"}
-        description="Definisikan request dan response untuk integrasi Anda."
+        title={id ? <code className={s.endpointTitle}>{endpoint.method} {endpoint.path}</code> : "Buat endpoint"}
+        description={id ? `${project.name} · ${endpoint.name}` : `${project.name} · Simpan endpoint untuk menambahkan scenario.`}
       >
         {id && (
           <Link href={`/playground/${project.id}?endpoint=${encodeURIComponent(id)}`}>
-            <Button icon={<ExperimentOutlined />}>Uji di playground</Button>
+            <Button type="primary" icon={<ExperimentOutlined />}>Uji di Playground</Button>
           </Link>
         )}
       </Head>
       <div className={s.editorGrid}>
         <section className={s.formBox}>
           <h2>
-            <ApiOutlined /> &nbsp; Konfigurasi request
+            Pengaturan endpoint
           </h2>
           <Form
             name="endpoint"
@@ -1464,6 +1430,9 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
                 requestValidation: emptyRequestValidation,
               }
             }
+            onFinishFailed={({ errorFields }) => {
+              if (errorFields.some(field => field.name[0] === "requestValidation")) setValidationOpen(true);
+            }}
             onFinish={async (values) => {
               const result = await run(
                 () =>
@@ -1523,7 +1492,7 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
                 name="path"
                 label="Path endpoint"
                 rules={[{ required: true, message: "Masukkan path endpoint." }]}
-                extra="Parameter: /users/:id"
+                extra="Contoh parameter: /users/:id. Path statis lebih dulu dicocokkan. Kombinasi method dan pola path harus unik."
               >
                 <Input placeholder="/users" className={s.codeInput} />
               </Form.Item>
@@ -1542,13 +1511,17 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
             >
               <Switch />
             </Form.Item>
-            <Alert
-              showIcon
-              type="info"
-              title="Pencocokan path"
-              description="Path statis lebih diprioritaskan daripada parameter. Kombinasi method dan pola path harus unik."
-            />
-            <RequestValidationFields form={form} />
+            <section className={s.validationSection}>
+              <h3>Validasi request body</h3>
+              <p className={s.muted}>{(method || endpoint?.method || "GET") === "GET" ?
+                "GET tidak menggunakan request body." :
+                validation?.enabled ? `${validation.fields?.length || 0} aturan aktif.` : "Validasi body JSON belum aktif."}</p>
+              <Button onClick={() => setValidationOpen(true)}>Atur validasi</Button>
+            </section>
+            <Drawer title="Aturan request body" size="large" open={validationOpen} onClose={() => setValidationOpen(false)}
+              forceRender footer={<Button type="primary" onClick={() => setValidationOpen(false)}>Selesai mengatur</Button>}>
+              <RequestValidationFields form={form} />
+            </Drawer>
             <div className={s.formActions}>
               <Link href={`/projects/${project.id}`}>
                 <Button>Kembali</Button>
@@ -1574,7 +1547,7 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
             }}
           >
             <h2>
-              <CodeOutlined /> &nbsp; Response scenarios
+              Response scenario
             </h2>
             {id && !editing && (
               <Button
@@ -1582,23 +1555,16 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
                 icon={<PlusOutlined />}
                 onClick={() => setEditing({ isNew: true })}
               >
-                Tambah
+                Tambah scenario
               </Button>
             )}
           </div>
+          {id && !editing && !endpoint.scenarios.some(sc => sc.isDefault) && (
+            <Alert type="warning" showIcon title="Belum ada scenario default"
+              description="Pilih satu scenario default untuk request yang tidak menentukan scenario." />
+          )}
           {!id ? (
             <Blank title="Simpan endpoint terlebih dahulu untuk menambahkan scenario." />
-          ) : editing ? (
-            <ScenarioEditor
-              key={editing.id || "new"}
-              scenario={editing}
-              endpointId={id}
-              onCancel={() => setEditing(null)}
-              onSaved={() => {
-                setEditing(null);
-                state.reload();
-              }}
-            />
           ) : (
             <>
               {!endpoint.scenarios.length ? (
@@ -1618,7 +1584,7 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
                   <div key={sc.id} className={s.scenarioItem}>
                     <div>
                       <strong>{sc.name}</strong>{" "}
-                      {sc.isDefault && <Tag color="purple">Default</Tag>}
+                      {sc.isDefault && <Tag color="green">Default</Tag>}
                       <div className={s.tiny} style={{ marginTop: 8 }}>
                         HTTP {sc.status} &nbsp; · &nbsp; {sc.delay} ms delay
                       </div>
@@ -1660,18 +1626,17 @@ function EndpointEditor({ id, projectId, onSaved, onProjectChange }) {
                   </div>
                 ))
               )}
-              {!endpoint.scenarios.some((sc) => sc.isDefault) && (
-                <Alert
-                  style={{ marginTop: 20 }}
-                  type="warning"
-                  showIcon
-                  title="Pilih satu scenario sebagai default agar mock dapat dipanggil."
-                />
-              )}
             </>
           )}
         </section>
       </div>
+      {editing && <ScenarioEditor
+          key={editing.id || "new"}
+          scenario={editing}
+          endpointId={id}
+          onCancel={() => setEditing(null)}
+          onSaved={() => { setEditing(null); state.reload(); }}
+      />}
     </>
   );
 }
@@ -1690,7 +1655,18 @@ function ScenarioEditor({ scenario, endpointId, onSaved, onCancel }) {
     }
   };
   return (
+    <Drawer
+      title={isNew ? "Tambah response scenario" : "Edit response scenario"}
+      size="large"
+      open
+      onClose={onCancel}
+      footer={<div className={s.drawerActions}>
+        <Button onClick={onCancel}>Batal</Button>
+        <Button type="primary" htmlType="submit" form="scenario-editor" loading={mutation.busy}>Simpan scenario</Button>
+      </div>}
+    >
     <Form
+      id="scenario-editor"
       name="scenario"
       form={form}
       layout="vertical"
@@ -1865,7 +1841,7 @@ function ScenarioEditor({ scenario, endpointId, onSaved, onCancel }) {
         />
       </Form.Item>
       <details style={{ marginBottom: 20 }}>
-        <summary style={{ cursor: "pointer", color: "#8c7de4" }}>
+        <summary className={s.codePreviewToggle}>
           Pratinjau syntax JSON
         </summary>
         <JsonCode className={s.codeBlock} text={bodyPreview || ""} />
@@ -1877,13 +1853,8 @@ function ScenarioEditor({ scenario, endpointId, onSaved, onCancel }) {
       >
         <Switch />
       </Form.Item>
-      <div className={s.formActions}>
-        <Button onClick={onCancel}>Batal</Button>
-        <Button type="primary" htmlType="submit" loading={mutation.busy}>
-          Simpan scenario
-        </Button>
-      </div>
     </Form>
+    </Drawer>
   );
 }
 
@@ -1896,6 +1867,8 @@ function Playground({ id }) {
   const [query, setQuery] = useState("{}");
   const [headers, setHeaders] = useState("{}");
   const [body, setBody] = useState("{}");
+  const [requestTab, setRequestTab] = useState("");
+  const [editorExpanded, setEditorExpanded] = useState(false);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1905,6 +1878,8 @@ function Playground({ id }) {
   const project = state.data;
   const endpoint =
     project.endpoints.find((e) => e.id === endpointId) || project.endpoints[0];
+  const activeRequestTab = requestTab || (endpoint?.method === "GET" ? "query" : "body");
+  const editorRows = editorExpanded ? 12 : 3;
   function getURL() {
     let path = endpoint?.path || "/";
     for (const name of path.split("/").filter((v) => v.startsWith(":"))) {
@@ -1951,16 +1926,22 @@ function Playground({ id }) {
       });
       const text = await response.text();
       let formatted = text;
+      let parsed;
       try {
-        formatted = pretty(JSON.parse(text));
+        parsed = JSON.parse(text);
+        formatted = pretty(parsed);
       } catch {
         /* Text is rendered safely as text. */
       }
       setResult({
         status: response.status,
+        statusText: response.statusText || responseLabels[response.status],
         duration: Math.round(performance.now() - start),
         headers: Object.fromEntries(response.headers.entries()),
-        body: formatted || "(tanpa body)",
+        body: formatted,
+        validationErrors: response.status === 422 && !response.headers.has("x-mock-resolved-scenario") &&
+          parsed?.errors && typeof parsed.errors === "object" ? Object.keys(parsed.errors) : [],
+        scenario: endpoint.scenarios.find(sc => sc.id === response.headers.get("x-mock-resolved-scenario")),
       });
     } catch (e) {
       setError(e.message);
@@ -1972,9 +1953,8 @@ function Playground({ id }) {
     <>
       <Head
         title="API Playground"
-        description="Kirim request dan periksa response endpoint."
+        description={project.name}
       />
-      <BaseURL project={project} />
       {!endpoint ? (
         <Blank
           title="Buat endpoint untuk mulai menguji."
@@ -1983,36 +1963,9 @@ function Playground({ id }) {
         />
       ) : (
         <>
-          <div className={s.toolbar}>
-            <Select
-              aria-label="Pilih endpoint untuk pengujian"
-              style={{ flex: 1, minWidth: 220 }}
-              value={endpoint.id}
-              onChange={(value) => {
-                setEndpointId(value);
-                setScenarioId("");
-                setParameters({});
-                setResult(null);
-              }}
-              options={project.endpoints.map((e) => ({
-                value: e.id,
-                label: (
-                  <Space>
-                    <Method value={e.method} />
-                    <code>{e.path}</code>
-                    <span className={s.tiny}>{e.name}</span>
-                  </Space>
-                ),
-              }))}
-            />
-            <Button
-              type="primary"
-              icon={<SendOutlined />}
-              onClick={send}
-              loading={busy}
-            >
-              Kirim request
-            </Button>
+          <div className={s.requestBar}>
+            <span><Method value={endpoint.method} /> <code>/mock/{project.slug}{endpoint.path === "/" ? "" : endpoint.path}</code></span>
+            <div className={s.copyActions}>
             <Button
               icon={<CopyOutlined />}
               onClick={() => {
@@ -2023,7 +1976,7 @@ function Playground({ id }) {
                 }
               }}
             >
-              URL
+              Salin URL
             </Button>
             <Button
               icon={<ExportOutlined />}
@@ -2045,8 +1998,9 @@ function Playground({ id }) {
                 }
               }}
             >
-              cURL
+              Salin cURL
             </Button>
+            </div>
           </div>
           {error && (
             <Alert
@@ -2057,18 +2011,31 @@ function Playground({ id }) {
             />
           )}
           <div className={s.editorGrid}>
-            <Form layout="vertical" component="section" className={s.formBox}>
+            <section className={s.formBox}>
+            <Form layout="vertical" component={false}>
               <h2>Request</h2>
-              <Form.Item label="Response scenario" extra="Hanya berlaku untuk request ini. Default endpoint tidak berubah. Pilihan ini mengisi header X-Mock-Scenario.">
-                <Select aria-label="Pilih response scenario" value={scenarioId} onChange={value => { setScenarioId(value); setResult(null); }} options={[
+              <Form.Item label="Endpoint">
+                <Select
+                  aria-label="Pilih endpoint untuk pengujian"
+                  disabled={busy}
+                  value={endpoint.id}
+                  onChange={(value) => {
+                    setEndpointId(value);
+                    setScenarioId("");
+                    setParameters({});
+                    setRequestTab("");
+                    setResult(null);
+                    setError("");
+                  }}
+                  options={project.endpoints.map(e => ({ value: e.id, label: `${e.method} ${e.path} · ${e.name}` }))}
+                />
+              </Form.Item>
+              <Form.Item label="Response scenario" extra="Pilihan ini berlaku untuk satu request.">
+                <Select aria-label="Pilih response scenario" disabled={busy} value={scenarioId} onChange={value => { setScenarioId(value); setResult(null); }} options={[
                   { value: "", label: `Default endpoint${endpoint.scenarios.find(sc => sc.isDefault) ? ` · ${endpoint.scenarios.find(sc => sc.isDefault).name}` : " · belum dipilih"}` },
                   ...endpoint.scenarios.map(sc => ({ value: sc.id, label: `${sc.status} · ${sc.name}${sc.isDefault ? " (default)" : ""}` })),
                 ]} />
               </Form.Item>
-              <Space style={{ marginBottom: 20 }}>
-                <Method value={endpoint.method} />
-                <code>{endpoint.path}</code>
-              </Space>
               {endpoint.path
                 .split("/")
                 .filter((v) => v.startsWith(":"))
@@ -2092,6 +2059,8 @@ function Playground({ id }) {
                   </Form.Item>
                 ))}
               <Tabs
+                activeKey={activeRequestTab}
+                onChange={setRequestTab}
                 items={[
                   {
                     key: "query",
@@ -2100,8 +2069,9 @@ function Playground({ id }) {
                       <Form.Item label="Query parameters (JSON)">
                         <Input.TextArea
                           aria-label="Query parameters JSON"
-                          rows={8}
-                          className={s.codeInput}
+                          id="playground-json-query"
+                          rows={editorRows}
+                          className={`${s.codeInput} ${s.requestJson}`}
                           value={query}
                           onChange={(e) => setQuery(e.target.value)}
                         />
@@ -2116,8 +2086,9 @@ function Playground({ id }) {
                         <Form.Item label="Request headers (JSON)">
                           <Input.TextArea
                             aria-label="Request headers JSON"
-                            rows={8}
-                            className={s.codeInput}
+                            id="playground-json-headers"
+                            rows={editorRows}
+                            className={`${s.codeInput} ${s.requestJson}`}
                             value={headers}
                             onChange={(e) => setHeaders(e.target.value)}
                             placeholder={'{"X-API-Key": "ml_..."}'}
@@ -2138,8 +2109,9 @@ function Playground({ id }) {
                       <Form.Item label="Request body (JSON)">
                         <Input.TextArea
                           aria-label="Request body JSON"
-                          rows={10}
-                          className={s.codeInput}
+                          id="playground-json-body"
+                          rows={editorRows}
+                          className={`${s.codeInput} ${s.requestJson}`}
                           value={body}
                           onChange={(e) => setBody(e.target.value)}
                         />
@@ -2148,12 +2120,18 @@ function Playground({ id }) {
                   },
                 ]}
               />
-              <p className={s.tiny}>
-                Response mengikuti scenario yang dipilih atau default. Body diperiksa jika
-                validasi diaktifkan.
-              </p>
+              <div className={s.requestActions}>
+                <Button type="primary" icon={<SendOutlined />} onClick={send} loading={busy}>
+                  Kirim request
+                </Button>
+                <Button aria-expanded={editorExpanded} aria-controls={`playground-json-${activeRequestTab}`}
+                  onClick={() => setEditorExpanded(value => !value)}>
+                  {editorExpanded ? "Kecilkan editor" : "Perbesar editor"}
+                </Button>
+              </div>
             </Form>
-            <section className={s.formBox}>
+            </section>
+            <section className={s.formBox} aria-live="polite" aria-busy={busy}>
               <h2>Response</h2>
               {busy ? (
                 <Skeleton active />
@@ -2162,23 +2140,27 @@ function Playground({ id }) {
               ) : (
                 <>
                   <div className={s.responseMeta}>
-                    <Tag color={result.status < 400 ? "green" : "red"}>
-                      {result.status}
+                    <Tag color={httpStatusColor(result.status)}>
+                      {result.status} {result.statusText}
                     </Tag>
                     <span>
                       <ClockCircleOutlined /> {result.duration} ms
                     </span>
+                    {result.scenario && <Tag color="blue">{result.scenario.name}{result.scenario.isDefault ? " · Default" : ""}</Tag>}
                   </div>
+                  {result.validationErrors.length > 0 && <Alert type="warning" showIcon
+                    title="Validasi request body gagal"
+                    description={`Periksa field ${result.validationErrors.join(", ")} dan kirim ulang. Scenario belum dijalankan.`} />}
                   <Tabs
                     items={[
                       {
                         key: "body",
                         label: "Body",
                         children: (
-                          <JsonCode
-                            className={s.codeBlock}
-                            text={result.body}
-                          />
+                          result.body ? <JsonCode className={s.codeBlock} text={result.body} /> :
+                            <Blank title={emptyResponseLabels[result.status] ?
+                              `HTTP ${result.status} ${emptyResponseLabels[result.status]} tidak membawa body.` :
+                              "Response tidak berisi body."} />
                         ),
                       },
                       {
@@ -2193,6 +2175,9 @@ function Playground({ id }) {
                       },
                     ]}
                   />
+                  <div className={s.responseActions}>
+                    <Button href={`/logs?project=${encodeURIComponent(project.id)}`}>Lihat Request Logs</Button>
+                  </div>
                 </>
               )}
             </section>
@@ -2203,25 +2188,28 @@ function Playground({ id }) {
   );
 }
 
-function LogTable({ items, compact = false, pagination, onChange }) {
+function LogTable({ items, compact = false, pagination, onChange, emptyState }) {
   const [quick, setQuick] = useState(null);
   return (
     <>
       <ResponsiveTable
         rowKey="id"
         dataSource={items}
+        mobileSummary={log => <><Tag color={httpStatusColor(log.status)}>HTTP {log.status}</Tag> {formatDate(log.createdAt)}</>}
+        mobileActions={log => <Button onClick={() => setQuick(log)}>Detail request</Button>}
         pagination={pagination || false}
         onChange={onChange}
         size="middle"
         scroll={{ x: compact ? 530 : 850 }}
         locale={{
-          emptyText: (
-            <Blank title="Belum ada request pada periode ini. Kirim request melalui playground." />
+          emptyText: emptyState || (
+            <Blank title="Belum ada request pada periode ini. Kirim request melalui Playground." />
           ),
         }}
         columns={[
           {
-            title: "REQUEST",
+            title: "Request",
+            mobileHidden: true,
             render: (_, log) => (
               <Space>
                 <Method value={log.method} />
@@ -2242,13 +2230,13 @@ function LogTable({ items, compact = false, pagination, onChange }) {
           ...(!compact
             ? [
                 {
-                  title: "PROYEK",
+                  title: "Proyek",
                   render: (_, l) => (
                     <span className={s.tiny}>{l.project?.name}</span>
                   ),
                 },
                 {
-                  title: "SCENARIO",
+                  title: "Scenario",
                   render: (_, l) => (
                     <span className={s.tiny}>{l.scenario?.name || "—"}</span>
                   ),
@@ -2256,23 +2244,25 @@ function LogTable({ items, compact = false, pagination, onChange }) {
               ]
             : []),
           {
-            title: "STATUS",
+            title: "Status",
+            mobileHidden: true,
             dataIndex: "status",
             render: (status) => (
               <Tag
-                color={status < 400 ? "green" : status < 500 ? "orange" : "red"}
+                color={httpStatusColor(status)}
               >
                 {status}
               </Tag>
             ),
           },
           {
-            title: "DURASI",
+            title: "Durasi",
             dataIndex: "duration",
             render: (duration) => <span className={s.tiny}>{duration} ms</span>,
           },
           {
-            title: "WAKTU",
+            title: "Waktu",
+            mobileHidden: true,
             dataIndex: "createdAt",
             render: (value) => (
               <span className={s.tiny}>{formatDate(value)}</span>
@@ -2320,12 +2310,14 @@ function LogTable({ items, compact = false, pagination, onChange }) {
     </>
   );
 }
-function Logs() {
-  const initial = new URLSearchParams(window.location.search);
+function Logs({ projectId }) {
+  const initial = useSearchParams();
   const [project, setProject] = useState(initial.get("project") || "all");
   const [status, setStatus] = useState(initial.get("status") || "all");
   const [method, setMethod] = useState("all");
   const [page, setPage] = useState(1);
+  const filtered = project !== "all" || status !== "all" || method !== "all";
+  const clearFilters = () => { setProject("all"); setStatus("all"); setMethod("all"); setPage(1); };
   const projects = useData("projects");
   const state = useData(
     `logs?page=${page}${project === "all" ? "" : `&projectId=${project}`}${status === "all" ? "" : `&status=${status}`}${method === "all" ? "" : `&method=${method}`}`,
@@ -2341,7 +2333,7 @@ function Logs() {
           onClick={state.reload}
           loading={state.loading}
         >
-          Refresh
+          Muat ulang
         </Button>
       </Head>
       <div className={s.toolbar}>
@@ -2371,13 +2363,14 @@ function Logs() {
           }}
           options={[
             { value: "all", label: "Semua status" },
-            { value: "success", label: "Berhasil (< 400)" },
+            { value: "success", label: "2xx dan 3xx" },
             ...[200, 300, 400, 500].map((v) => ({
               value: String(v),
               label: `${v / 100}xx`,
             })),
           ]}
         />
+        {filtered && <Button onClick={clearFilters}>Hapus filter</Button>}
         <Select
           aria-label="Filter method log"
           value={method}
@@ -2403,6 +2396,9 @@ function Logs() {
         >
           <LogTable
             items={state.data.items}
+            emptyState={filtered ?
+              <Blank title="Tidak ada request yang cocok dengan filter." action="Hapus filter" onAction={clearFilters} /> :
+              <Blank title="Belum ada request dalam tujuh hari terakhir." href={projectId ? `/playground/${projectId}` : "/projects"} action={projectId ? "Buka Playground" : "Lihat proyek"} />}
             pagination={{
               current: page,
               pageSize: 15,
@@ -2469,7 +2465,11 @@ function Settings({ id, onSaved }) {
 
         </Panel>
         <Panel title="API key proyek" extra={<KeyOutlined />} padded>
+          <Tag color={p.accessMode === "PUBLIC" ? "blue" : p.apiKeys.length ? "green" : "orange"}>
+            {p.accessMode === "PUBLIC" ? "Publik" : p.apiKeys.length ? "API key aktif" : "API key belum dibuat"}
+          </Tag>
           <p className={s.muted}>
+            {p.accessMode === "PUBLIC" && "Aktifkan mode API key lewat Edit proyek untuk mewajibkan key pada request. "}
             API key asli hanya ditampilkan saat dibuat atau dirotasi. Database
             hanya menyimpan hash. Rotasi akan mencabut key sebelumnya.
           </p>
@@ -2526,12 +2526,6 @@ function Settings({ id, onSaved }) {
               {p.apiKeys.length ? "Rotasi API key" : "Buat API key"}
             </Button>
           </Popconfirm>
-          {p.accessMode === "PUBLIC" && (
-            <p className={s.muted}>
-              Mode proyek saat ini publik. Aktifkan mode API key melalui Edit
-              proyek untuk mewajibkan key.
-            </p>
-          )}
         </Panel>
       </div>
       <section className={s.dangerZone} aria-labelledby="delete-project-title"><div><h2 id="delete-project-title">Hapus proyek</h2><p>Proyek beserta endpoint, scenario, API key, dan log akan dihapus permanen.</p></div>
@@ -2617,6 +2611,7 @@ function AllEndpoints() {
         <ResponsiveTable
           rowKey="id"
           dataSource={items}
+          mobileActions={endpoint => <Button href={`/endpoint-edit/${endpoint.id}`}>Edit endpoint</Button>}
           scroll={{ x: 650 }}
           pagination={{
             pageSize: 10,
@@ -2626,16 +2621,17 @@ function AllEndpoints() {
           locale={{
             emptyText: (
               <Blank
-                title="Belum ada endpoint yang sesuai."
-                href="/projects"
-                action="Buka proyek"
+                title={state.data.length ? "Tidak ada endpoint yang cocok dengan filter." : "Belum ada endpoint."}
+                href={state.data.length ? undefined : "/projects"}
+                action={state.data.length ? "Hapus filter" : "Buka proyek"}
+                onAction={state.data.length ? () => { setQuery(""); setMethod("all"); setStatus("all"); } : undefined}
               />
             ),
           }}
           columns={[
-            { title: "METHOD", render: (_, e) => <Method value={e.method} /> },
+            { title: "Method", render: (_, e) => <Method value={e.method} /> },
             {
-              title: "ENDPOINT",
+              title: "Endpoint",
               render: (_, e) => (
                 <Link href={"/endpoint-edit/" + e.id}>
                   <code>{e.path}</code>
@@ -2644,13 +2640,13 @@ function AllEndpoints() {
               ),
             },
             {
-              title: "PROYEK",
+              title: "Proyek",
               render: (_, e) => (
                 <Link href={"/projects/" + e.project.id}>{e.project.name}</Link>
               ),
             },
             {
-              title: "STATUS",
+              title: "Status",
               render: (_, e) => (
                 <Badge
                   status={e.active ? "success" : "default"}
@@ -2658,7 +2654,7 @@ function AllEndpoints() {
                 />
               ),
             },
-            { title: "SCENARIO", render: (_, e) => e.scenarios.length },
+            { title: "Scenario", render: (_, e) => e.scenarios.length },
           ]}
         />
       </Panel>

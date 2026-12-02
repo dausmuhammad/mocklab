@@ -178,6 +178,7 @@ async function handle(request, context) {
     await new Promise((resolve) => setTimeout(resolve, safe.delay));
     for (const [key, value] of Object.entries(safe.headers))
       cors.set(key, value);
+    cors.set("X-Mock-Resolved-Scenario", scenario.id);
     return finish(safe.body, safe.status);
   } catch (error) {
     return finish(

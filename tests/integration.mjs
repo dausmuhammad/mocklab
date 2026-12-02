@@ -323,6 +323,7 @@ test("alur MVP, otorisasi, integritas, mock publik/API key, dan log sungguhan", 
         assert.equal(r.status, 200);
         assert.deepEqual(await r.json(), scenarioBody.body);
         assert.equal(r.headers.get("x-mock-scenario"), "success");
+        assert.equal(r.headers.get("x-mock-resolved-scenario"), first.data.id);
         assert.ok(performance.now() - started >= 55);
         const logs = (
           await client.request(`/api/manage/logs?projectId=${project.id}`)
@@ -352,8 +353,11 @@ test("alur MVP, otorisasi, integritas, mock publik/API key, dan log sungguhan", 
         fetch(base + mockPath, { headers: { "X-Mock-Scenario": "Tidak ditemukan" } }),
       ]);
       assert.deepEqual(responses.map(r => r.status), [200, 404, 404]);
+      assert.deepEqual(responses.map(r => r.headers.get("x-mock-resolved-scenario")), [first.data.id, alternate.data.id, alternate.data.id]);
       assert.deepEqual(await responses[1].json(), { error: "Data tidak ditemukan" });
-      assert.equal((await fetch(base + mockPath, { headers: { "X-Mock-Scenario": "missing" } })).status, 404);
+      const missing = await fetch(base + mockPath, { headers: { "X-Mock-Scenario": "missing" } });
+      assert.equal(missing.status, 404);
+      assert.equal(missing.headers.has("x-mock-resolved-scenario"), false);
       assert.equal((await fetch(base + mockPath, { headers: { "X-Mock-Scenario": "" } })).status, 400);
       assert.equal((await fetch(base + `/mock/${project.slug}/users/me`, { headers: { "X-Mock-Scenario": alternate.data.id } })).status, 404);
       assert.equal((await db.responseScenario.findUnique({ where: { id: first.data.id } })).isDefault, true);

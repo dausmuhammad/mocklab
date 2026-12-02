@@ -3,7 +3,9 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Form, Input, Modal, Typography } from "antd";
-import { ApiOutlined, ArrowRightOutlined, BookOutlined } from "@ant-design/icons";
+import { BookOutlined } from "@ant-design/icons";
+import { ArrowRightIcon } from "@phosphor-icons/react";
+import { Button as PresetButton } from "@/components/ui/button";
 import styles from "./Studio.module.css";
 export default function Login() {
   const router = useRouter();
@@ -33,41 +35,36 @@ export default function Login() {
     }
   }
   return (
-    <div className={styles.login}>
+    <main className={styles.login}>
       <section className={styles.loginStory}>
         <div className={styles.brand}>
           <span className={styles.logo}>
-            <ApiOutlined />
+            <span aria-hidden="true">{"{ }"}</span>
           </span>{" "}
           MockLab <b>Studio</b>
         </div>
         <div>
-          <span className={styles.eyebrow}>MOCK REST API</span>
-          <h1>
-            Kelola endpoint.
-            <br />
-            Uji integrasi.
-          </h1>
+          <h1>Mock REST API untuk uji integrasi</h1>
           <p>
-            Atur response dan validasi request.
-            <br />
-            Bagikan URL API untuk kebutuhan pengujian.
+            Siapkan endpoint, tentukan scenario response, lalu kirim request dari frontend atau Playground.
           </p>
           <div className={styles.codeSample}>
-            <span>GET</span> /mock/customer-portal-api/users
+            <span>GET</span> /mock/alamat-portal-api/alamat/42
+            <p><span>200 OK</span> · application/json</p>
             <pre>
-              {'{\n  "success": true,\n  "message": "Response berhasil."\n}'}
+              {'{\n  "id": 42,\n  "label": "Rumah",\n  "kota": "Bandung"\n}'}
             </pre>
-            <small>● 200 OK &nbsp; · &nbsp; application/json</small>
           </div>
         </div>
-        <small>Endpoint, scenario, dan request log.</small>
       </section>
       <section className={styles.loginForm}>
+        <div className={`${styles.brand} ${styles.loginMobileBrand}`}>
+          <span className={styles.logo} aria-hidden="true">{"{ }"}</span> MockLab Studio
+        </div>
         <Card variant="borderless">
           <Typography.Title level={2}>Masuk ke MockLab Studio</Typography.Title>
           <Typography.Paragraph type="secondary">
-            Gunakan email dan password akun Anda.
+            Gunakan akun yang diberikan administrator.
           </Typography.Paragraph>
           {error && (
             <Alert
@@ -101,16 +98,10 @@ export default function Login() {
                 placeholder="Masukkan password Anda"
               />
             </Form.Item>
-            <Button
-              block
-              type="primary"
-              htmlType="submit"
-              loading={busy}
-              icon={<ArrowRightOutlined />}
-              iconPlacement="end"
-            >
-              Masuk
-            </Button>
+            <PresetButton type="submit" size="lg" className="min-h-[44px] w-full" disabled={busy} aria-busy={busy}>
+              {busy ? "Sedang masuk…" : "Masuk"}
+              <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+            </PresetButton>
           </Form>
           <Button type="link" icon={<BookOutlined />} onClick={() => setIntro(true)} style={{ paddingInline: 0, marginTop: 16 }}>Cara kerja MockLab</Button>
           <p className={styles.muted}>
@@ -120,13 +111,13 @@ export default function Login() {
       </section>
       <Modal title="Cara kerja MockLab" open={intro} onCancel={() => setIntro(false)} footer={<Button onClick={() => setIntro(false)}>Tutup</Button>}>
         <ol style={{ paddingLeft: 20, lineHeight: 1.9 }}>
-          <li>Masuk menggunakan akun yang diberikan administrator.</li>
-          <li>Buat proyek, lalu tentukan method dan path endpoint.</li>
+          <li>Buat proyek dan endpoint.</li>
           <li>Atur response scenario dan pilih satu sebagai default.</li>
-          <li>Kirim request melalui playground atau frontend, lalu periksa log.</li>
+          <li>Kirim request melalui Playground atau frontend.</li>
+          <li>Periksa response dan metadata di Request Logs.</li>
         </ol>
         <p>Panduan lengkap beserta contoh JSON tersedia di menu <strong>Panduan</strong> setelah masuk.</p>
       </Modal>
-    </div>
+    </main>
   );
 }

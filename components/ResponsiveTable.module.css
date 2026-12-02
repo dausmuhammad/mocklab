@@ -1,1 +1,4 @@
 .desktop{min-width:0;max-width:100%}.mobile{display:none}.cards{display:grid;gap:14px;padding:16px}.card{min-width:0;border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:hidden}.field{display:grid;grid-template-columns:minmax(80px,32%) minmax(0,1fr);gap:12px;padding:12px 14px;align-items:start}.field+.field{border-top:1px solid var(--border)}.field:first-child{background:var(--bg)}.label{font-size:11px;font-weight:600;line-height:1.7;color:var(--muted);overflow-wrap:anywhere}.value{min-width:0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}.value code{white-space:normal;word-break:break-word}.value :global(.ant-space){flex-wrap:wrap}.pagination{padding:0 16px 18px;justify-content:center}@media(max-width:850px){.desktop{display:none}.mobile{display:block;min-width:0}}
+.cards { gap: 10px; padding: 10px; }
+.field { padding: 8px 12px; }
+.pagination { padding: 0 12px 12px; }

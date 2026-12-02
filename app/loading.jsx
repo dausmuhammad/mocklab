@@ -1,7 +1,10 @@
 export default function Loading() {
   return (
-    <div role="status" style={{ padding: 40, color: "#6154e8" }}>
-      Memuat MockLab Studio…
-    </div>
+    <main className="studio-state" aria-busy="true">
+      <section className="studio-state-panel" role="status">
+        <h1>Memuat MockLab Studio…</h1>
+        <div className="studio-state-skeleton" aria-hidden="true"><span /><span /><span /></div>
+      </section>
+    </main>
   );
 }

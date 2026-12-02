@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useCallback,
+  useEffect,
   useSyncExternalStore,
 } from "react";
 import { App, ConfigProvider, theme } from "antd";
@@ -28,6 +29,10 @@ function subscribeTheme(callback) {
 export default function Providers({ children }) {
   const dark =
     useSyncExternalStore(subscribeTheme, readTheme, () => "light") === "dark";
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
   const setDark = useCallback((value) => {
     preferredTheme = value ? "dark" : "light";
     try {
@@ -44,27 +49,31 @@ export default function Providers({ children }) {
         theme={{
           algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
           token: {
-            colorPrimary: dark ? "#9b8bff" : "#6154e8",
-            colorInfo: dark ? "#9b8bff" : "#6154e8",
-            colorSuccess: "#139b8a",
-            borderRadius: 9,
-            fontSize: 14,
-            fontFamily: "Arial, Helvetica, sans-serif",
-            colorBgLayout: dark ? "#101725" : "#f5f7fb",
-            colorBgContainer: dark ? "#172133" : "#ffffff",
-            colorBgElevated: dark ? "#1c2940" : "#ffffff",
-            colorText: dark ? "#e5eaf4" : "#18243c",
-            colorBorder: dark ? "#354159" : "#d9dfe9",
+            colorPrimary: dark ? "#166534" : "#15803d",
+            colorInfo: dark ? "#4ade80" : "#15803d",
+            colorLink: dark ? "#4ade80" : "#15803d",
+            colorSuccess: dark ? "#87dfbc" : "#11644e",
+            borderRadius: 11,
+            fontSize: 15,
+            fontFamily: "var(--studio-font)",
+            colorBgLayout: dark ? "#0a0a0a" : "#fafafa",
+            colorBgContainer: dark ? "#171717" : "#ffffff",
+            colorBgElevated: dark ? "#262626" : "#ffffff",
+            colorText: dark ? "#fafafa" : "#0a0a0a",
+            colorTextSecondary: dark ? "#a3a3a3" : "#737373",
+            colorBorder: dark ? "#404040" : "#e5e5e5",
           },
           components: {
             Button: {
-              controlHeight: 38,
-              primaryColor: dark ? "#101725" : "#ffffff",
-              primaryShadow: "0 3px 8px #6154e826",
+              controlHeight: 44,
+              primaryColor: "#f0fdf4",
+              primaryShadow: "none",
             },
-            Input: { controlHeight: 40 },
-            Select: { controlHeight: 40 },
+            Input: { controlHeight: 44 },
+            Select: { controlHeight: 44 },
             Card: { headerFontSize: 16 },
+            Form: { itemMarginBottom: 14 },
+            Table: { cellPaddingBlock: 10, cellPaddingBlockMD: 8 },
           },
         }}
       >

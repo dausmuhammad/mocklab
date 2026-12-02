@@ -1,10 +1,14 @@
 "use client";
-export default function ErrorPage({ reset }) {
+import { Button } from "antd";
+
+export default function ErrorPage({ retry, unstable_retry, reset }) {
   return (
-    <main style={{ padding: 48 }}>
-      <h1>Workspace tidak dapat dimuat</h1>
-      <p>Periksa koneksi server dan konfigurasi database, lalu coba kembali.</p>
-      <button onClick={reset}>Coba lagi</button>
+    <main className="studio-state">
+      <section className="studio-state-panel">
+        <h1>Workspace tidak dapat dimuat</h1>
+        <p>Coba muat ulang. Hubungi administrator jika masalah berlanjut.</p>
+        <Button type="primary" onClick={retry ?? unstable_retry ?? reset}>Coba lagi</Button>
+      </section>
     </main>
   );
 }

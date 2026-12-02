@@ -17,8 +17,7 @@ export default function RequestValidationFields({ form }) {
   const enabled = Form.useWatch(["requestValidation", "enabled"], form);
   const method = Form.useWatch("method", form);
   return (
-    <section style={{ marginTop: 24 }}>
-      <h3>Validasi request body</h3>
+    <section aria-label="Validasi request body">
       <Form.Item
         name={["requestValidation", "enabled"]}
         label="Aktifkan validasi body JSON"

@@ -45,9 +45,10 @@ function Example({ children }) {
   </div>;
 }
 export default function UserGuide({ sections = [] }) {
-  const articleRef = useRef(null);
+  const titleRef = useRef(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
+  const [topicsOpen, setTopicsOpen] = useState(false);
   const hash = useSyncExternalStore(subscribeHash, getHash, getServerHash);
   const filtered = useMemo(() => {
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -57,21 +58,27 @@ export default function UserGuide({ sections = [] }) {
   const index = sections.findIndex(s => s.id === active?.id);
   function select(section) {
     setSelected(section.id);
+    setTopicsOpen(false);
     window.history.replaceState(null, "", `#${section.id}`);
-    articleRef.current?.scrollIntoView({ block: "start" });
+    requestAnimationFrame(() => {
+      titleRef.current?.scrollIntoView({ block: "start" });
+      titleRef.current?.focus({ preventScroll: true });
+    });
   }
   const content = active?.content || "";
   return <>
     <div className={styles.header}><div><h1>Panduan penggunaan</h1><p>Langkah penggunaan, contoh request, dan penanganan error.</p></div><Link href="/project-new"><Button type="primary">Buat proyek</Button></Link></div>
     <div className={styles.layout}>
       <aside className={styles.topics} aria-label="Topik panduan">
-        <Input aria-label="Cari panduan" prefix={<SearchOutlined />} placeholder="Cari API key, CORS, 422..." value={query} onChange={e => setQuery(e.target.value)} allowClear />
-        <nav>{filtered.map(s => <button key={s.id} className={active?.id === s.id ? styles.active : ""} aria-current={active?.id === s.id ? "page" : undefined} onClick={() => select(s)}>{s.title}</button>)}</nav>
-        <small>{filtered.length} topik</small>
+        <Input aria-label="Cari panduan" prefix={<SearchOutlined />} placeholder="Cari API key, CORS, 422..." value={query} onChange={e => { setQuery(e.target.value); setTopicsOpen(Boolean(e.target.value.trim())); }} allowClear />
+        <Button className={styles.toggleTopics} aria-controls="daftar-topik" aria-expanded={topicsOpen} onClick={() => setTopicsOpen(!topicsOpen)}>
+          {topicsOpen ? "Sembunyikan topik" : `Lihat ${filtered.length} topik`}
+        </Button>
+        <nav id="daftar-topik" className={topicsOpen ? styles.topicsOpen : styles.topicsClosed}>{filtered.map(s => <button key={s.id} className={active?.id === s.id ? styles.active : ""} aria-current={active?.id === s.id ? "page" : undefined} onClick={() => select(s)}>{s.title}</button>)}</nav>
       </aside>
-      <article ref={articleRef} className={styles.article} aria-label="Isi panduan">
+      <article className={styles.article} aria-label="Isi panduan">
         {!active ? <Empty description="Tidak ada topik yang cocok. Coba kata lain." /> : <>
-          <p className={styles.position}>TOPIK {index + 1} / {sections.length}</p><h2>{active.title}</h2>
+          <h2 ref={titleRef} tabIndex={-1}>{active.title}</h2>
           <Markdown remarkPlugins={[remarkGfm]} skipHtml components={{
             pre: Example,
             table: GuideTable,

@@ -4,7 +4,7 @@ import { Empty, Pagination, Table } from "antd";
 import styles from "./ResponsiveTable.module.css";
 import MobileCard from "./MobileCard";
 
-export default function ResponsiveTable({ dataSource = [], columns = [], rowKey = "id", pagination, onChange, locale, ...props }) {
+export default function ResponsiveTable({ dataSource = [], columns = [], rowKey = "id", pagination, onChange, locale, mobileSummary, mobileActions, ...props }) {
   const [page, setPage] = useState(1);
   const config = pagination === false ? null : pagination || {};
   const pageSize = config?.pageSize || 10;
@@ -20,8 +20,10 @@ export default function ResponsiveTable({ dataSource = [], columns = [], rowKey 
     <div className={styles.mobile}>
       {!rows.length ? (locale?.emptyText || <Empty description="Belum ada data." />) : <div className={styles.cards} role="list" aria-label="Daftar data">
         {rows.map((record, index) => <article role="listitem" key={typeof rowKey === "function" ? rowKey(record) : record[rowKey]}>
-          <MobileCard title={record.path ? `${record.method || ""} ${record.path}`.trim() : record.name || "Detail"} subtitle={record.status ? `HTTP ${record.status} · ${record.duration ?? 0} ms` : record.path ? record.name : record.slug}>
-          {columns.filter(column => !column.hidden).map((column, columnIndex) => {
+          <MobileCard title={record.path ? <code>{record.method} {record.path}</code> : record.name || "Detail"}
+            subtitle={mobileSummary ? mobileSummary(record) : record.path ? record.name : record.slug}
+            actions={mobileActions?.(record)}>
+          {columns.filter(column => !column.hidden && !column.mobileHidden).map((column, columnIndex) => {
             const value = Array.isArray(column.dataIndex) ? column.dataIndex.reduce((item, key) => item?.[key], record) : record[column.dataIndex];
             return <div className={styles.field} key={column.key || column.dataIndex || columnIndex}>
               <div className={styles.label}>{column.title || "Tindakan"}</div>
@@ -31,7 +33,7 @@ export default function ResponsiveTable({ dataSource = [], columns = [], rowKey 
           </MobileCard>
         </article>)}
       </div>}
-      {config && <Pagination {...config} current={current} pageSize={pageSize} total={total} onChange={change} simple showSizeChanger={false} className={styles.pagination} />}
+      {config && (!config.hideOnSinglePage || total > pageSize) && <Pagination {...config} current={current} pageSize={pageSize} total={total} onChange={change} simple showSizeChanger={false} className={styles.pagination} />}
     </div>
   </>;
 }
